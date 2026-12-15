@@ -1,0 +1,47 @@
+[project]
+name = "DjangoRest"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "Stoun",email = "doctor_stoun@example.com"}
+]
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "django (>=6.1.4,<7.0.0)",
+    "djangorestframework (>=3.18.3,<4.0.0)",
+    "pillow (>=13.0.0,<14.0.0)",
+    "python-dotenv (>=1.2.4,<2.0.0)",
+    "psycopg2-binary (>=2.9.13,<3.0.0)"
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.black]
+ line-length = 119
+ exclude = '''
+/(.git)/
+'''
+
+[tool.mypy]
+ disallow_untyped_defs = true
+ warn_return_any = true
+  exclude = '''
+/(venv)/
+'''
+
+ [tool.isort]
+line_length = 119
+
+
+[tool.coverage.report]
+exclude_lines = [
+    "if __name__ == .__main__.:",
+    "pragma: no cover",
+]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+

@@ -6,7 +6,7 @@ from .serializers import CourseSerializer, LessonSerializer
 
 
 class CourseViewSet(viewsets.ModelViewSet):
-    queryset = Course.objects.all().order_by("pk")
+    queryset = Course.objects.prefetch_related("lessons").order_by("pk")
     serializer_class = CourseSerializer
     permission_classes = [AllowAny]
     authentication_classes = []
