@@ -1,0 +1,14 @@
+[
+  {
+    "model": "auth.group",
+    "fields": {
+      "name": "moderators",
+      "permissions": [
+        ["view_course", "materials", "course"],
+        ["change_course", "materials", "course"],
+        ["view_lesson", "materials", "lesson"],
+        ["change_lesson", "materials", "lesson"]
+      ]
+    }
+  }
+]

@@ -47,7 +47,25 @@ INSTALLED_APPS = [
     'rest_framework',
     'users.apps.UsersConfig',
     'materials.apps.MaterialsConfig',
+    'rest_framework_simplejwt',
 ]
+
+# Настройки JWT-токенов
+REST_FRAMEWORK = {
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
+}
+
+# Настройки срока действия токенов
+from datetime import timedelta
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+}
 
 AUTH_USER_MODEL = 'users.User'
 

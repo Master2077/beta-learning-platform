@@ -1,7 +1,12 @@
 from django.db import models
+from django.conf import settings
 
 
 class Course(models.Model):
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="courses", verbose_name="владелец", null=True, blank=True,
+    )
     title = models.CharField("название", max_length=255)
     preview = models.ImageField("превью", upload_to="courses/previews/", blank=True)
     description = models.TextField("описание", blank=True)
@@ -16,6 +21,10 @@ class Course(models.Model):
 
 
 class Lesson(models.Model):
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="lessons", verbose_name="владелец", null=True, blank=True,
+    )
     course = models.ForeignKey(
         Course,
         on_delete=models.SET_NULL,
