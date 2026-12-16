@@ -4,7 +4,7 @@ from rest_framework.test import APITestCase
 
 from users.models import User
 from users.permissions import MODERATOR_GROUP
-from .models import Course, Lesson
+from ..models import Course, Lesson
 
 
 class OwnershipTests(APITestCase):
@@ -23,11 +23,11 @@ class OwnershipTests(APITestCase):
         Course.objects.create(title="Legacy")
         Lesson.objects.create(title="Legacy", course=self.course)
         response = self.client.get('/api/courses/')
-        self.assertEqual([item['id'] for item in response.data], [self.course.pk])
-        self.assertEqual(response.data[0]['lessons_count'], 1)
-        self.assertEqual([item['id'] for item in response.data[0]['lessons']], [self.lesson.pk])
+        self.assertEqual([item['id'] for item in response.data["results"]], [self.course.pk])
+        self.assertEqual(response.data["results"][0]['lessons_count'], 1)
+        self.assertEqual([item['id'] for item in response.data["results"][0]['lessons']], [self.lesson.pk])
         response = self.client.get('/api/lessons/')
-        self.assertEqual([item['id'] for item in response.data], [self.lesson.pk])
+        self.assertEqual([item['id'] for item in response.data["results"]], [self.lesson.pk])
         self.client.force_authenticate(self.moderator)
         response = self.client.get(f'/api/courses/{self.course.pk}/')
         self.assertEqual(response.data['lessons_count'], 3)
@@ -74,3 +74,30 @@ class OwnershipTests(APITestCase):
         self.owner.is_staff = self.owner.is_superuser = True
         self.owner.save()
         self.assertEqual(self.client.get(f'/api/courses/{self.foreign_course.pk}/').status_code, 404)
+
+    def test_anonymous_user_cannot_use_any_lesson_crud_operation(self):
+        self.client.force_authenticate(None)
+        for method, url, data in (
+            ('get', '/api/lessons/', {}),
+            ('post', '/api/lessons/create/', {'title': 'New lesson'}),
+            ('get', f'/api/lessons/{self.lesson.pk}/', {}),
+            ('put', f'/api/lessons/{self.lesson.pk}/update/', {'title': 'Changed'}),
+            ('patch', f'/api/lessons/{self.lesson.pk}/update/', {'title': 'Changed'}),
+            ('delete', f'/api/lessons/{self.lesson.pk}/delete/', {}),
+        ):
+            with self.subTest(method=method, url=url):
+                self.assertEqual(getattr(self.client, method)(url, data).status_code, 401)
+        self.lesson.refresh_from_db()
+        self.assertEqual(self.lesson.title, 'Own')
+        self.assertEqual(Lesson.objects.count(), 2)
+
+    def test_missing_lesson_returns_not_found(self):
+        missing_pk = self.foreign_lesson.pk + 1000
+        for method, url in (
+            ('get', f'/api/lessons/{missing_pk}/'),
+            ('put', f'/api/lessons/{missing_pk}/update/'),
+            ('patch', f'/api/lessons/{missing_pk}/update/'),
+            ('delete', f'/api/lessons/{missing_pk}/delete/'),
+        ):
+            with self.subTest(method=method):
+                self.assertEqual(getattr(self.client, method)(url, {'title': 'Missing'}).status_code, 404)

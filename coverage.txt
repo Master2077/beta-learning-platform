@@ -1,0 +1,31 @@
+Покрытие кода приложений materials и users. Тесты и миграции исключены.
+Тестовая среда: SQLite в памяти, MD5PasswordHasher только для ускорения тестов.
+
+Name                                         Stmts   Miss  Cover   Missing
+--------------------------------------------------------------------------
+materials\__init__.py                            0      0   100%
+materials\access.py                              7      1    86%   6
+materials\admin.py                               5      0   100%
+materials\apps.py                                3      0   100%
+materials\mixins.py                             14      0   100%
+materials\models.py                             36      3    92%   20, 42, 69
+materials\paginators.py                          5      0   100%
+materials\serializers.py                        36      1    97%   44
+materials\urls.py                                7      0   100%
+materials\validators.py                         27      0   100%
+materials\views.py                              63      0   100%
+users\__init__.py                                0      0   100%
+users\admin.py                                  11      0   100%
+users\apps.py                                    3      0   100%
+users\management\__init__.py                     0      0   100%
+users\management\commands\__init__.py            0      0   100%
+users\management\commands\create_groups.py      14      1    93%   18
+users\management\commands\seed_payments.py      17     17     0%   1-19
+users\managers.py                               18      8    56%   9, 16-22
+users\models.py                                 34      1    97%   26
+users\permissions.py                            12      0   100%
+users\serializers.py                            51      2    96%   45, 59
+users\urls.py                                    8      0   100%
+users\views.py                                  32      0   100%
+--------------------------------------------------------------------------
+TOTAL                                          403     34    92%

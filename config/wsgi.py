@@ -1,9 +1,9 @@
 """
-WSGI config for config project.
+Настройки WSGI для проекта config.
 
-It exposes the WSGI callable as a module-level variable named ``application``.
+Объект приложения WSGI доступен через переменную модуля application.
 
-For more information on this file, see
+Документация:
 https://docs.djangoproject.com/en/6.1/howto/deployment/wsgi/
 """
 

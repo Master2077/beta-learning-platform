@@ -7,16 +7,13 @@ from rest_framework.test import APITestCase
 from users.models import User
 from users.permissions import MODERATOR_GROUP
 
-from .models import Course, Lesson
+from ..models import Course, Lesson
 
 
 class MaterialsAPITests(APITestCase):
     def setUp(self):
         user = User.objects.create_user(email="student@example.com", password="Test-pass-7836")
-        response = self.client.post(reverse("users:token_obtain_pair"), {
-            "email": user.email, "password": "Test-pass-7836",
-        })
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
+        self.client.force_authenticate(user)
 
     def test_authenticated_crud(self):
         for resource, model in (("course", Course), ("lesson", Lesson)):
@@ -24,7 +21,7 @@ class MaterialsAPITests(APITestCase):
                 list_url = reverse(f"materials:{resource}-list")
                 payload = {"title": "Introduction", "description": "First steps"}
                 if resource == "lesson":
-                    payload["video_url"] = "https://example.com/video"
+                    payload["video_url"] = "https://www.youtube.com/watch?v=example"
                 create_url = reverse("materials:lesson-create") if resource == "lesson" else list_url
                 response = self.client.post(create_url, payload, format="json")
                 self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -33,7 +30,7 @@ class MaterialsAPITests(APITestCase):
 
                 response = self.client.get(list_url)
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
-                self.assertEqual([item["id"] for item in response.data], [pk])
+                self.assertEqual([item["id"] for item in response.data["results"]], [pk])
                 response = self.client.get(detail_url)
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
                 for field, value in payload.items():
