@@ -3,6 +3,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.db import IntegrityError, transaction
 from rest_framework.validators import UniqueValidator
 from .models import Payment, User
+from materials.models import Course
+from materials.access import visible_to
 
 
 class NormalizedEmailField(serializers.EmailField):
@@ -61,7 +63,24 @@ class UserSerializer(serializers.ModelSerializer):
 class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
-        fields = ("id", "user", "payment_date", "course", "lesson", "amount", "payment_method")
+        fields = ("id", "user", "payment_date", "course", "lesson", "amount", "payment_method", "currency", "stripe_product_id", "stripe_price_id", "stripe_session_id", "payment_url", "payment_status", "session_status", "status_checked_at")
+        read_only_fields = fields
+
+
+class PaymentCreateSerializer(serializers.Serializer):
+    course = serializers.PrimaryKeyRelatedField(queryset=Course.objects.none())
+
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request:
+            fields["course"].queryset = visible_to(Course.objects.all(), request)
+        return fields
+
+    def validate_course(self, course):
+        if course.price <= 0:
+            raise serializers.ValidationError("Для оплаты курса необходимо установить положительную цену.")
+        return course
 
 class PaymentFilterSerializer(serializers.Serializer):
     course = serializers.IntegerField(min_value=1, required=False)

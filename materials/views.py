@@ -32,6 +32,8 @@ class CourseViewSet(ProtectedPaymentDeleteMixin, viewsets.ModelViewSet):
         return [permission() for permission in permission_classes]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Course.objects.none()
         return visible_to(super().get_queryset(), self.request).annotate(
             user_is_subscribed=Exists(
                 Subscription.objects.filter(course_id=OuterRef("pk"), user_id=self.request.user.pk)

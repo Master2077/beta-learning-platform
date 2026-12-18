@@ -32,13 +32,13 @@ class CourseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Course
-        fields = ("id", "title", "preview", "description", "lessons_count", "lessons", "owner", "is_subscribed")
+        fields = ("id", "title", "preview", "description", "lessons_count", "lessons", "owner", "is_subscribed", "price")
         read_only_fields = ("owner",)
 
-    def get_lessons_count(self, obj):
+    def get_lessons_count(self, obj) -> int:
         return obj.lessons.count()
 
-    def get_is_subscribed(self, obj):
+    def get_is_subscribed(self, obj) -> bool:
         request = self.context.get("request")
         if not request or not request.user.is_authenticated:
             return False
