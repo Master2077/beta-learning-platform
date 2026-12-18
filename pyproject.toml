@@ -6,17 +6,20 @@ authors = [
     {name = "Stoun",email = "doctor_stoun@example.com"}
 ]
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<4.0"
 dependencies = [
     "drf-yasg (>=1.21.7,<2.0.0)",
-    "django (>=6.1.4,<7.0.0)",
+    "django (>=6.0,<6.1)",
+    "django-celery-beat (>=2.9.0,<3.0.0)",
     "djangorestframework (>=3.18.3,<4.0.0)",
     "pillow (>=13.0.0,<14.0.0)",
     "python-dotenv (>=1.2.4,<2.0.0)",
     "psycopg2-binary (>=2.9.13,<3.0.0)",
     "djangorestframework-simplejwt (>=5.5.1,<6.0.0)",
     "django-cors-headers (>=4.9.0,<5.0.0)",
-    "requests (>=2.34.2,<3.0.0)"
+    "requests (>=2.34.2,<3.0.0)",
+    "celery[redis] (>=5.7.0,<6.0.0)",
+    "eventlet (>=0.41.4,<0.42.0)"
 ]
 
 [tool.pytest.ini_options]

@@ -5,6 +5,7 @@ from decimal import Decimal
 
 
 class Course(models.Model):
+    updated_at = models.DateTimeField("дата последнего обновления", auto_now=True)
     price = models.DecimalField(
         "цена в USD", max_digits=8, decimal_places=2, default=Decimal("0.00"),
         validators=[MinValueValidator(Decimal("0.00")), MaxValueValidator(Decimal("999999.99"))],

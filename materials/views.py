@@ -1,3 +1,6 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from rest_framework import generics, viewsets
 from rest_framework.permissions import IsAuthenticated
 from django.db.models import Exists, OuterRef, Prefetch
@@ -14,6 +17,7 @@ from .serializers import CourseSerializer, LessonSerializer
 from .access import visible_to
 from .mixins import ProtectedPaymentDeleteMixin
 from .paginators import MaterialsPagination
+from .tasks import send_course_update_email
 
 
 class CourseViewSet(ProtectedPaymentDeleteMixin, viewsets.ModelViewSet):
@@ -44,6 +48,16 @@ class CourseViewSet(ProtectedPaymentDeleteMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        """Уведомляет после обновления, если курс не менялся более четырёх часов."""
+        # Блокировка строки не позволяет параллельным запросам назначить две рассылки.
+        serializer.instance = self.get_queryset().select_for_update().get(pk=serializer.instance.pk)
+        should_notify = timezone.now() - serializer.instance.updated_at > timedelta(hours=4)
+        course = serializer.save()
+        if should_notify:
+            transaction.on_commit(lambda: send_course_update_email.delay(course.pk))
 
 
 class LessonQuerysetMixin:
