@@ -203,3 +203,11 @@ lesson.py
 *.sqlite
 *.sqlite3
 *.db
+
+# Локальные данные и результаты выполнения
+.coverage
+.coverage.*
+htmlcov/
+media/
+staticfiles/
+celerybeat-schedule*
