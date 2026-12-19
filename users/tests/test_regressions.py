@@ -5,8 +5,8 @@ from django.core.management import call_command
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 
-from .models import User
-from .serializers import UserSerializer
+from ..models import User
+from ..serializers import UserSerializer
 
 
 class EmailRegressionTests(APITestCase):
@@ -46,7 +46,7 @@ class EmailRegressionTests(APITestCase):
         url = f'/api/users/{self.user.pk}/'
         for method in ('put', 'patch'):
             with self.subTest(method=method):
-                # The current user's own normalized address is not a duplicate.
+                # Нормализованный адрес самого текущего пользователя не считается дубликатом.
                 response = getattr(self.client, method)(url, {'email': 'existing@EXAMPLE.COM'})
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.data['email'], 'existing@example.com')

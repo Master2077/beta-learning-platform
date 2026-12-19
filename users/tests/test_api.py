@@ -5,7 +5,7 @@ from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import AccessToken
 
 from materials.models import Course
-from .models import Payment, User
+from ..models import Payment, User
 
 
 class UserAPITests(APITestCase):

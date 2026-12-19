@@ -27,9 +27,22 @@ class User(AbstractUser):
 
 
 class Payment(models.Model):
+    class Status(models.TextChoices):
+        UNKNOWN = "unknown", "Не проверен"
+        UNPAID = "unpaid", "Не оплачен"
+        PAID = "paid", "Оплачен"
+        NO_PAYMENT_REQUIRED = "no_payment_required", "Оплата не требуется"
+
+    class SessionStatus(models.TextChoices):
+        UNKNOWN = "unknown", "Не проверена"
+        OPEN = "open", "Открыта"
+        COMPLETE = "complete", "Завершена"
+        EXPIRED = "expired", "Истекла"
+
     class Method(models.TextChoices):
         CASH = "cash", "Наличные"
         TRANSFER = "transfer", "Перевод на счет"
+        STRIPE = "stripe", "Stripe"
 
     user = models.ForeignKey("users.User", on_delete=models.PROTECT, related_name="payments")
     payment_date = models.DateTimeField(default=timezone.now)
@@ -37,6 +50,14 @@ class Payment(models.Model):
     lesson = models.ForeignKey("materials.Lesson", on_delete=models.PROTECT, null=True, blank=True, related_name="payments")
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     payment_method = models.CharField(max_length=8, choices=Method.choices)
+    currency = models.CharField("валюта", max_length=3, blank=True)
+    stripe_product_id = models.CharField("продукт Stripe", max_length=255, blank=True)
+    stripe_price_id = models.CharField("цена Stripe", max_length=255, blank=True)
+    stripe_session_id = models.CharField("сессия Stripe", max_length=255, blank=True)
+    payment_url = models.URLField("ссылка на оплату", max_length=2048, blank=True)
+    payment_status = models.CharField("статус оплаты", max_length=20, choices=Status.choices, default=Status.UNKNOWN)
+    session_status = models.CharField("статус сессии", max_length=10, choices=SessionStatus.choices, default=SessionStatus.UNKNOWN)
+    status_checked_at = models.DateTimeField("время проверки статуса", null=True, blank=True)
 
     class Meta:
         verbose_name = "платеж"

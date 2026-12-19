@@ -1,0 +1,142 @@
+# Учебная платформа REST
+
+Django REST Framework: курсы, уроки, подписки, JWT, тестовая оплата Stripe
+и фоновые задачи Celery. Docker Compose запускает весь учебный стенд.
+Сервер разработки Django используется для локальной работы, не для production.
+
+## Подготовка
+
+Установите и запустите Docker Desktop с Linux containers. Выполняйте команды
+из корня репозитория. Python, PostgreSQL и Redis на компьютере для этого не нужны.
+
+Если `.env` ещё нет:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Существующий `.env` не перезаписывайте. Дополните его по шаблону `.env.example`.
+Укажите свои `DJANGO_SECRET_KEY` и `DB_PASSWORD`. Для Docker нужны такие адреса:
+
+```dotenv
+DB_HOST=db
+DB_PORT=5432
+CELERY_BROKER_URL=redis://redis:6379/1
+CELERY_RESULT_BACKEND=redis://redis:6379/2
+DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
+WEB_PORT=8000
+```
+
+`127.0.0.1` внутри контейнера означает сам контейнер. Поэтому адреса локального
+PostgreSQL и Redis на порту 6380 здесь не подходят. Старый Redis другого проекта
+можно оставить: Compose не публикует порты PostgreSQL и Redis на компьютер.
+База Docker изначально пустая: данные прежней локальной БД автоматически не переносятся.
+Остановите ранее запущенные вручную Django, worker и Beat. Если порт 8000 занят,
+измените WEB_PORT и адреса возврата Stripe в `.env`.
+
+## Запуск одной командой
+
+```powershell
+docker compose up -d --build
+```
+
+После готовности PostgreSQL сервис `migrate` применяет миграции. Затем запускаются
+web, worker и Beat; они также ожидают готовности Redis.
+Состояние `Exited (0)` у `migrate` означает успешное завершение.
+
+```powershell
+docker compose ps -a
+docker compose logs --tail=100 web worker beat migrate
+```
+
+При стандартном порте доступны:
+
+- Swagger: http://localhost:8000/swagger/
+- ReDoc: http://localhost:8000/redoc/
+- Админ-панель: http://localhost:8000/admin/
+
+Создайте администратора и группу модераторов:
+
+```powershell
+docker compose exec web python manage.py createsuperuser
+docker compose exec web python manage.py create_groups
+```
+
+Для входа через API получите JWT на `/api/token/`. В Swagger нажмите Authorize
+и введите `Bearer <access>`.
+
+## Сервисы и данные
+
+| Сервис | Назначение | Порты и данные |
+| --- | --- | --- |
+| web | Django API | localhost:WEB_PORT, volume media_data |
+| db | PostgreSQL 17 | expose 5432, volume postgres_data |
+| redis | Брокер и результаты Celery | expose 6379, AOF и volume redis_data |
+| migrate | Миграции | Входящих портов нет |
+| worker | Выполнение задач | Входящих портов нет |
+| beat | Периодическое расписание | Входящих портов нет, volume beat_data |
+
+Worker работает в Linux с обычным пулом процессов; `-P eventlet` здесь не нужен.
+Beat запускается в одном экземпляре. Расписание задано в `CELERY_BEAT_SCHEDULE`:
+проверка неактивных пользователей ежедневно в 03:00 Europe/Moscow.
+
+Рассылка ставится в очередь после обновления курса, если предыдущее обновление
+было более четырёх часов назад. По шаблону письма выводятся в журнал worker.
+Для реальной доставки задайте `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`,
+`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`.
+Для оплаты укажите тестовый `STRIPE_SECRET_KEY`.
+
+После изменения `.env` пересоздайте контейнеры:
+
+```powershell
+docker compose up -d --force-recreate
+```
+
+## Проверки и обслуживание
+
+```powershell
+docker compose config --quiet
+docker compose exec redis redis-cli ping
+docker compose exec worker celery -A config inspect ping
+docker compose exec web python manage.py check
+docker compose exec web python manage.py test
+docker compose logs -f worker beat
+```
+
+Тесты работают с отдельной тестовой БД, подменяют доставку писем и запросы Stripe.
+Для проверки фоновой задачи откройте shell:
+
+```powershell
+docker compose exec web python manage.py shell
+```
+
+```python
+from materials.tasks import send_course_update_email
+send_course_update_email.delay(2)  # Замените 2 на ID своего курса.
+```
+
+Вызов отправляет письма подписчикам при включённом SMTP и обходит проверку четырёх
+часов в контроллере. В журнале worker должны появиться `received` и `succeeded`.
+Для проверки полного сценария обновите курс через Swagger после четырёх часов без изменений.
+
+Обновление кода: `docker compose up -d --build`.
+Остановка: `docker compose down` — volumes и данные сохраняются.
+`docker compose down -v` **удаляет volumes вместе с данными**.
+Volumes не заменяют резервное копирование. Изменение DB_USER/DB_PASSWORD в `.env`
+не меняет учётные данные уже инициализированного PostgreSQL.
+
+Образ устанавливает зависимости из `pyproject.toml`. Старый `requirements.txt`
+содержит локальные Windows-пути, а текущий `poetry.lock` не содержит Redis extra,
+поэтому они не используются для Linux-образа. Диапазоны версий разрешаются при сборке.
+
+## Git и PR
+
+Ветка задания: `homework-34.2`, целевая ветка PR: `main`.
+Проверьте `git diff --stat origin/main...HEAD`: там должны быть только изменения
+задания. Если видны предыдущие домашние работы, сначала завершите их PR в main
+и актуализируйте ветку.
+
+В Git не должны попадать `.env`, `.coverage`, виртуальные окружения, пользовательские
+файлы media и состояние Beat. `.gitignore` не убирает уже добавленные файлы из индекса:
+используйте `git rm --cached <путь>` для исключения из Git с сохранением локального файла.

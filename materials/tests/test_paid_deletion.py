@@ -3,7 +3,7 @@ from rest_framework.test import APITestCase
 
 from users.models import Payment, User
 from users.permissions import MODERATOR_GROUP
-from .models import Course, Lesson
+from ..models import Course, Lesson
 
 
 class PaidMaterialDeletionTests(APITestCase):

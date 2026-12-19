@@ -1,0 +1,32 @@
+Покрытие приложений materials и users. Тесты и миграции исключены.
+SQLite в памяти; быстрый хешер только в тестах. Stripe заменён тестовыми ответами.
+
+Name                                         Stmts   Miss  Cover   Missing
+--------------------------------------------------------------------------
+materials\__init__.py                            0      0   100%
+materials\access.py                              7      0   100%
+materials\admin.py                               5      0   100%
+materials\apps.py                                3      0   100%
+materials\mixins.py                             14      0   100%
+materials\models.py                             39      3    92%   26, 48, 75
+materials\paginators.py                          5      0   100%
+materials\serializers.py                        36      1    97%   44
+materials\urls.py                                7      0   100%
+materials\validators.py                         27      0   100%
+materials\views.py                              65      0   100%
+users\__init__.py                                0      0   100%
+users\admin.py                                  11      0   100%
+users\apps.py                                    3      0   100%
+users\management\__init__.py                     0      0   100%
+users\management\commands\__init__.py            0      0   100%
+users\management\commands\create_groups.py      14      1    93%   18
+users\management\commands\seed_payments.py      17     17     0%   1-19
+users\managers.py                               18      8    56%   9, 16-22
+users\models.py                                 53      1    98%   26
+users\permissions.py                            12      0   100%
+users\serializers.py                            66      2    97%   47, 61
+users\services.py                               94      1    99%   82
+users\urls.py                                    8      0   100%
+users\views.py                                  76      1    99%   47
+--------------------------------------------------------------------------
+TOTAL                                          580     35    94%
