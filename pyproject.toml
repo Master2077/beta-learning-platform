@@ -8,6 +8,7 @@ authors = [
 readme = "README.md"
 requires-python = ">=3.12,<4.0"
 dependencies = [
+    "gunicorn (>=23.0,<24.0)",
     "drf-yasg (>=1.21.7,<2.0.0)",
     "django (>=6.0,<6.1)",
     "django-celery-beat (>=2.9.0,<3.0.0)",
@@ -24,6 +25,9 @@ dependencies = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82"]
 
 [tool.black]
  line-length = 119

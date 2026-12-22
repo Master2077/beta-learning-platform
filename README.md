@@ -1,10 +1,11 @@
 # Учебная платформа REST
 
 Настройка автоматических тестов и деплоя: [GitHub Actions](docs/github-actions.md).
+Настройки сети и проверка восстановления: [проверки сервера](docs/server-checklist.md).
 
 Django REST Framework: курсы, уроки, подписки, JWT, тестовая оплата Stripe
 и фоновые задачи Celery. Docker Compose запускает весь учебный стенд.
-Сервер разработки Django используется для локальной работы, не для production.
+Django обслуживается Gunicorn; Nginx проксирует API и раздаёт статику и media.
 
 ## Подготовка
 
@@ -14,10 +15,10 @@ Django REST Framework: курсы, уроки, подписки, JWT, тесто
 Если `.env` ещё нет:
 
 ```powershell
-Copy-Item .env.example .env
+Copy-Item .env.template .env
 ```
 
-Существующий `.env` не перезаписывайте. Дополните его по шаблону `.env.example`.
+Существующий `.env` не перезаписывайте. Дополните его по шаблону `.env.template`.
 Укажите свои `DJANGO_SECRET_KEY` и `DB_PASSWORD`. Для Docker нужны такие адреса:
 
 ```dotenv
@@ -25,7 +26,7 @@ DB_HOST=db
 DB_PORT=5432
 CELERY_BROKER_URL=redis://redis:6379/1
 CELERY_RESULT_BACKEND=redis://redis:6379/2
-DEBUG=True
+DEBUG=False
 ALLOWED_HOSTS=localhost,127.0.0.1
 HTTP_PORT=80
 ```
@@ -44,7 +45,7 @@ docker compose up -d --build
 ```
 
 После готовности PostgreSQL сервис `migrate` применяет миграции. Затем запускаются
-web, worker и Beat; они также ожидают готовности Redis. Nginx запускается после
+сборка статики, web, worker и Beat; они также ожидают готовности Redis. Nginx запускается после
 успешной проверки готовности web и проксирует запросы на `web:8000`.
 Состояние `Exited (0)` у `migrate` означает успешное завершение.
 
@@ -175,13 +176,11 @@ curl -I -H "Host: ВАШ_ПУБЛИЧНЫЙ_IP" http://127.0.0.1/swagger/
 sudo docker compose logs --tail=80 nginx web
 ```
 
-Это промежуточный HTTP-стенд: HTTPS ещё не настроен, Django пока использует runserver.
-Перед рабочей эксплуатацией нужны Gunicorn, DEBUG=False, отдельная раздача статики
-и HTTPS. Не передавайте пароли и JWT через публичный HTTP.
+HTTPS ещё не настроен. Gunicorn и раздача статики через Nginx настроены; DEBUG=False. Не передавайте пароли и JWT через публичный HTTP.
 
 ## Git и PR
 
-Ветка задания: `homework-34.2`, целевая ветка PR: `main`.
+Ветка доработок деплоя: `codex/deployment-hardening`, целевая ветка PR: `main`.
 Проверьте `git diff --stat origin/main...HEAD`: там должны быть только изменения
 задания. Если видны предыдущие домашние работы, сначала завершите их PR в main
 и актуализируйте ветку.

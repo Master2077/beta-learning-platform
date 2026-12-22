@@ -12,10 +12,10 @@ RUN python -c "import tomllib; from pathlib import Path; deps=tomllib.loads(Path
     && pip install -r /tmp/dependencies.txt
 
 RUN useradd --create-home app \
-    && mkdir -p /app/media /app/beat /app/static \
+    && mkdir -p /app/media /app/beat /app/static /app/staticfiles \
     && chown -R app:app /app
 
 COPY --chown=app:app . .
 USER app
 
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000", "--noreload"]
+CMD ["gunicorn", "config.wsgi:application", "--bind=0.0.0.0:8000", "--workers=2", "--access-logfile=-", "--error-logfile=-"]

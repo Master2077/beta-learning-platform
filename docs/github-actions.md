@@ -2,7 +2,7 @@
 
 Workflow `.github/workflows/deploy.yml` запускается на каждый push, pull request
 и вручную через Actions → Tests and deploy → Run workflow.
-Тесты выполняются с PostgreSQL в отдельном Docker-окружении GitHub. Деплой
+Этапы: test → lint → build → deploy. Тесты используют отдельный PostgreSQL в GitHub; линтер Ruff проверяет ошибки E9/F63/F7/F82, затем проверяются сборка, HTTP и статика с DEBUG=False. Деплой
 выполняется только для main после успешных тестов; параллельные деплои запрещены.
 Изменения из других веток только тестируются.
 
@@ -96,7 +96,7 @@ awk '{print "153.51.169.22 " $1 " " $2}' /etc/ssh/ssh_host_ed25519_key.pub
 
 Сначала настройте Secrets, затем отправьте workflow, scripts/deploy.sh,
 .gitattributes и документацию в GitHub. После push в main откройте Actions.
-Ожидаются два успешных задания: test, затем deploy.
+Ожидаются четыре успешных задания: test, lint, build, deploy.
 
 Скрипт обновляет только коммит, прошедший тесты. Если origin/main уже ушла вперёд,
 устаревший деплой пропускается. Сначала собираются образы, затем выполняется
@@ -106,4 +106,4 @@ Compose up, включая миграции. Volumes и .env не удаляют
 
 При ошибке откройте красный шаг в Actions. Секреты и содержимое .env не публикуйте.
 На сервере можно проверить `sudo docker compose ps -a` и журналы конкретного сервиса.
-Workflow не заменяет настройку Gunicorn и HTTPS: текущий HTTP-стенд остаётся учебным.
+Workflow не заменяет настройку Gunicorn и HTTPS: Gunicorn настроен, но HTTPS пока отсутствует.
