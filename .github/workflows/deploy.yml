@@ -1,0 +1,69 @@
+name: Tests and deploy
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_ENV_FILE: .env.example
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверка Compose и сборка приложения
+        run: |
+          docker compose --env-file .env.example config --quiet
+          docker compose --env-file .env.example build web
+      - name: Запуск тестовой базы
+        run: docker compose --env-file .env.example up -d --wait db redis
+      - name: Проверки и тесты с PostgreSQL
+        run: |
+          docker compose --env-file .env.example run --rm --no-deps web python manage.py check
+          docker compose --env-file .env.example run --rm --no-deps web python manage.py makemigrations --check --dry-run
+          docker compose --env-file .env.example run --rm --no-deps web python manage.py test --noinput
+      - name: Очистка тестового окружения
+        if: always()
+        run: docker compose --env-file .env.example down -v
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Настройка SSH
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?Set DEPLOY_HOST}"
+          : "${DEPLOY_USER:?Set DEPLOY_USER}"
+          : "${DEPLOY_SSH_KEY:?Set DEPLOY_SSH_KEY}"
+          : "${DEPLOY_KNOWN_HOSTS:?Set DEPLOY_KNOWN_HOSTS}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+      - name: Деплой проверенного коммита
+        shell: bash
+        run: |
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s -- '$GITHUB_SHA'" < scripts/deploy.sh
+      - name: Удаление временного ключа
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

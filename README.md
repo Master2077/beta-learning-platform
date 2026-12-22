@@ -1,5 +1,7 @@
 # Учебная платформа REST
 
+Настройка автоматических тестов и деплоя: [GitHub Actions](docs/github-actions.md).
+
 Django REST Framework: курсы, уроки, подписки, JWT, тестовая оплата Stripe
 и фоновые задачи Celery. Docker Compose запускает весь учебный стенд.
 Сервер разработки Django используется для локальной работы, не для production.
