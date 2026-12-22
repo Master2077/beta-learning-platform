@@ -11,28 +11,72 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: learning
+          POSTGRES_USER: learning
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U learning -d learning"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     env:
-      APP_ENV_FILE: .env.example
+      DJANGO_SECRET_KEY: ci-only-secret-not-for-production-123456
+      DEBUG: "False"
+      DB_NAME: learning
+      DB_USER: learning
+      DB_PASSWORD: ci-only-password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      CELERY_BROKER_URL: memory://
+      CELERY_RESULT_BACKEND: cache+memory://
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
     steps:
       - uses: actions/checkout@v4
-      - name: Проверка Compose и сборка приложения
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python scripts/install_dependencies.py
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test --noinput
+
+  lint:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install ruff==0.11.13
+      - run: ruff check .
+      - run: bash -n scripts/deploy.sh
+
+  build:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_ENV_FILE: .env.template
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose --env-file .env.template config --quiet
+      - run: docker compose --env-file .env.template build
+      - name: Проверка стека и статики с DEBUG=False
         run: |
-          docker compose --env-file .env.example config --quiet
-          docker compose --env-file .env.example build web
-      - name: Запуск тестовой базы
-        run: docker compose --env-file .env.example up -d --wait db redis
-      - name: Проверки и тесты с PostgreSQL
-        run: |
-          docker compose --env-file .env.example run --rm --no-deps web python manage.py check
-          docker compose --env-file .env.example run --rm --no-deps web python manage.py makemigrations --check --dry-run
-          docker compose --env-file .env.example run --rm --no-deps web python manage.py test --noinput
-      - name: Очистка тестового окружения
-        if: always()
-        run: docker compose --env-file .env.example down -v
+          docker compose --env-file .env.template up -d --wait --wait-timeout 180
+          docker compose --env-file .env.template exec -T nginx nginx -t
+          curl --fail --retry 5 --retry-connrefused http://localhost/swagger/ -o /dev/null
+          curl --fail http://localhost/static/drf-yasg/style.css -o /dev/null
+      - if: always()
+        run: docker compose --env-file .env.template down -v
 
   deploy:
-    needs: test
+    needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30

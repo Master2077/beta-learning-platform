@@ -30,6 +30,7 @@ sudo -n docker compose exec -T nginx nginx -s reload
 
 for attempt in $(seq 1 30); do
     if sudo -n docker compose exec -T nginx wget -q -O /dev/null http://127.0.0.1/swagger/ \
+        && sudo -n docker compose exec -T nginx wget -q -O /dev/null http://127.0.0.1/static/drf-yasg/style.css \
         && sudo -n docker compose exec -T worker celery -A config inspect ping --timeout=10; then
         sudo -n docker compose ps -a
         echo "Деплой завершён: $revision"
