@@ -25,15 +25,15 @@ CELERY_BROKER_URL=redis://redis:6379/1
 CELERY_RESULT_BACKEND=redis://redis:6379/2
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
-WEB_PORT=8000
+HTTP_PORT=80
 ```
 
 `127.0.0.1` внутри контейнера означает сам контейнер. Поэтому адреса локального
 PostgreSQL и Redis на порту 6380 здесь не подходят. Старый Redis другого проекта
 можно оставить: Compose не публикует порты PostgreSQL и Redis на компьютер.
 База Docker изначально пустая: данные прежней локальной БД автоматически не переносятся.
-Остановите ранее запущенные вручную Django, worker и Beat. Если порт 8000 занят,
-измените WEB_PORT и адреса возврата Stripe в `.env`.
+Остановите ранее запущенные вручную Django, worker и Beat. Если порт 80 занят,
+измените HTTP_PORT и адреса возврата Stripe в `.env`.
 
 ## Запуск одной командой
 
@@ -42,7 +42,8 @@ docker compose up -d --build
 ```
 
 После готовности PostgreSQL сервис `migrate` применяет миграции. Затем запускаются
-web, worker и Beat; они также ожидают готовности Redis.
+web, worker и Beat; они также ожидают готовности Redis. Nginx запускается после
+успешной проверки готовности web и проксирует запросы на `web:8000`.
 Состояние `Exited (0)` у `migrate` означает успешное завершение.
 
 ```powershell
@@ -52,9 +53,9 @@ docker compose logs --tail=100 web worker beat migrate
 
 При стандартном порте доступны:
 
-- Swagger: http://localhost:8000/swagger/
-- ReDoc: http://localhost:8000/redoc/
-- Админ-панель: http://localhost:8000/admin/
+- Swagger: http://localhost/swagger/
+- ReDoc: http://localhost/redoc/
+- Админ-панель: http://localhost/admin/
 
 Создайте администратора и группу модераторов:
 
@@ -70,7 +71,8 @@ docker compose exec web python manage.py create_groups
 
 | Сервис | Назначение | Порты и данные |
 | --- | --- | --- |
-| web | Django API | localhost:WEB_PORT, volume media_data |
+| nginx | Входящие HTTP-запросы | HTTP_PORT:80, конфигурация nginx/default.conf только для чтения |
+| web | Django API | expose 8000, volume media_data |
 | db | PostgreSQL 17 | expose 5432, volume postgres_data |
 | redis | Брокер и результаты Celery | expose 6379, AOF и volume redis_data |
 | migrate | Миграции | Входящих портов нет |
@@ -97,6 +99,7 @@ docker compose up -d --force-recreate
 
 ```powershell
 docker compose config --quiet
+docker compose exec nginx nginx -t
 docker compose exec redis redis-cli ping
 docker compose exec worker celery -A config inspect ping
 docker compose exec web python manage.py check
@@ -129,6 +132,50 @@ Volumes не заменяют резервное копирование. Изм�
 Образ устанавливает зависимости из `pyproject.toml`. Старый `requirements.txt`
 содержит локальные Windows-пути, а текущий `poetry.lock` не содержит Redis extra,
 поэтому они не используются для Linux-образа. Диапазоны версий разрешаются при сборке.
+
+## Обновление удалённого сервера с Nginx
+
+Сначала отправьте изменения конфигурации в GitHub и объедините их в ветку,
+которую разворачиваете. На сервере выполните:
+
+```bash
+cd ~/beta-learning-platform
+git pull --ff-only origin main
+nano .env
+```
+
+Добавьте `HTTP_PORT=80` и публичный IP или домен в `ALLOWED_HOSTS`, сохранив
+`localhost,127.0.0.1` для проверки готовности. Старый WEB_PORT больше не используется.
+При необходимости обновите STRIPE_SUCCESS_URL и STRIPE_CANCEL_URL под внешний адрес.
+Не перезаписывайте остальные секреты и параметры существующей базы.
+
+Если Nginx ранее был установлен непосредственно на этой ВМ, освободите порт 80:
+
+```bash
+sudo systemctl disable --now nginx
+```
+
+Если такого системного сервиса нет, этот шаг пропустите. Затем:
+
+```bash
+sudo docker compose config --quiet
+sudo docker compose up -d --build
+sudo docker compose exec nginx nginx -t
+sudo docker compose ps -a
+curl -I -H "Host: ВАШ_ПУБЛИЧНЫЙ_IP" http://127.0.0.1/swagger/
+```
+
+В группе безопасности Yandex Cloud разрешите входящий TCP 80; если включён
+локальный firewall, разрешите HTTP и в нём. Порты 8000, 5432, 6379 не публикуются.
+Откройте `http://ВАШ_ПУБЛИЧНЫЙ_IP/swagger/`. При ошибке:
+
+```bash
+sudo docker compose logs --tail=80 nginx web
+```
+
+Это промежуточный HTTP-стенд: HTTPS ещё не настроен, Django пока использует runserver.
+Перед рабочей эксплуатацией нужны Gunicorn, DEBUG=False, отдельная раздача статики
+и HTTPS. Не передавайте пароли и JWT через публичный HTTP.
 
 ## Git и PR
 
